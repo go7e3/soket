@@ -1,0 +1,34 @@
+name: build gem socket
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Find the mod folder
+        run: |
+          # 저장소에 zip으로 올렸으면 먼저 푼다
+          find . -name '*.zip' -not -path './.git/*' | while read -r z; do
+            unzip -o -q "$z" -d "unzipped/$(basename "$z" .zip)"
+          done
+          settings=$(grep -rl --include=settings.gradle "rootProject.name = 'gem_socket'" . | head -n 1)
+          if [ -z "$settings" ]; then
+            echo "gem_socket 프로젝트(settings.gradle)를 찾지 못했어요"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$settings")" >> "$GITHUB_ENV"
+      - name: Build
+        run: chmod +x gradlew && ./gradlew build
+        working-directory: ${{ env.PROJECT_DIR }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gem_socket
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
